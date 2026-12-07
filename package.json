@@ -1,7 +1,7 @@
 {
   "name": "101-okey-yanyana",
-  "version": "4.2.0",
-  "description": "101 Okey Yanyana (Tekli & Esli Mod - Mobil & Web) - Made by Semih İpek",
+  "version": "4.4.0",
+  "description": "101 Okey Yanyana (Tekli & Esli, Katlamali/Katlamasiz & Ekstra Cezali Mod - Mobil & Web) - Made by Semih İpek",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

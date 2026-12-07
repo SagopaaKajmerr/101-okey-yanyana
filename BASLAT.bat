@@ -1,5 +1,5 @@
 @echo off
-title 101 Okey Yanyana v4.0 - Made by Semih Ipek
+title 101 Okey Yanyana v4.4 - Made by Semih Ipek
 cd /d "%~dp0"
 where node >nul 2>nul
 if %errorlevel% neq 0 (
