@@ -17,9 +17,6 @@ const io = new Server(server, {
   cors: { origin: '*', methods: ['GET', 'POST'] }
 });
 
-// ============================================================================
-// SABİTLER VE OYUN AYARLARI
-// ============================================================================
 const RENKLER = ['sari', 'mavi', 'siyah', 'kirmizi'];
 const BOT_ISIMLERI = ['Bot Ahmet', 'Bot Zeynep', 'Bot Kerem', 'Bot Selin'];
 const TUR_SURESI_SN = 30;
@@ -28,9 +25,6 @@ const MIN_CIFT_SAYISI = 5;
 
 const odalar = new Map();
 
-// ============================================================================
-// TAŞ VE OKEY YARDIMCI FONKSİYONLARI
-// ============================================================================
 function desteOlustur() {
   const deste = [];
   for (let set = 0; set < 2; set++) {
@@ -76,9 +70,6 @@ function efektifTas(tas, okey) {
   return { renk: tas.renk, sayi: tas.sayi };
 }
 
-// ============================================================================
-// PER DOĞRULAMA MOTORU (SERİ, GRUP, ÇİFT VE 101 PUAN HESABI)
-// ============================================================================
 function seriCozumle(taslar, okey) {
   const L = taslar.length;
   if (L < 3 || L > 13) return { gecerli: false };
@@ -278,9 +269,6 @@ function ciftCozumle(taslar, okey) {
   };
 }
 
-// ============================================================================
-// BOT YAPAY ZEKASI
-// ============================================================================
 function botEnIyiPerleriBul(el, okey) {
   const normaller = el.filter((t) => !gercekOkeyMi(t, okey));
   const okeyler = el.filter((t) => gercekOkeyMi(t, okey));
@@ -376,9 +364,6 @@ function botAtilacakTasiSec(el, okey) {
   return enZayifTas;
 }
 
-// ============================================================================
-// ODA DURUMU VE YAYIN YÖNETİMİ
-// ============================================================================
 function masaDurumuYayinla(oda) {
   oda.oyuncular.forEach((oyuncu) => {
     if (oyuncu.botMu || !oyuncu.socketId) return;
@@ -471,9 +456,6 @@ function yeniElBaslat(oda) {
   masaDurumuYayinla(oda);
 }
 
-// ============================================================================
-// EL SONU VE YAZBOZ CEZA HESAPLAMA
-// ============================================================================
 function eliBitir(oda, kazananKoltuk, { okeyAtti = false, ciftBitti = false, eldenBitti = false } = {}) {
   if (oda.zamanlayici) {
     clearTimeout(oda.zamanlayici);
@@ -524,9 +506,6 @@ function eliBitir(oda, kazananKoltuk, { okeyAtti = false, ciftBitti = false, eld
   masaDurumuYayinla(oda);
 }
 
-// ============================================================================
-// ÇEKİRDEK OYUN HAMLELERİ
-// ============================================================================
 function ortadanTasCek(oda, koltuk) {
   if (oda.durum !== 'oynuyor' || oda.siraKoltuk !== koltuk || oda.turAsamasi !== 'cekecek') {
     return { hata: 'Şu an ortadan taş çekemezsiniz.' };
@@ -598,7 +577,7 @@ function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
 
   const oyuncu = oda.oyuncular[koltuk];
   if (!Array.isArray(perGruplari) || perGruplari.length === 0) {
-    return { hata: 'Açılacak geçerli per bulunamadı.' };
+    return { hata: 'Açılacak per bulunamadı.' };
   }
 
   const kullanilanIdler = new Set();
@@ -630,7 +609,7 @@ function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
   if (!oyuncu.acmisMi) {
     if (tip === 'cift') {
       if (onaylananPerler.length < MIN_CIFT_SAYISI) {
-        return { hata: `Çift açmak için en az ${MIN_CIFT_SAYISI} çift gereklidir (Mevcut: ${onaylananPerler.length}).` };
+        return { hata: `Çift açmak için en az ${MIN_CIFT_SAYISI} çift gereklidir.` };
       }
       oyuncu.ciftActi = true;
     } else {
@@ -682,7 +661,6 @@ function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son' }) {
   const islenecekTas = oyuncu.el[tasIdx];
   const ef = efektifTas(islenecekTas, oda.okey);
 
-  // 1. Okey Çalma kontrolü
   if (!gercekOkeyMi(islenecekTas, oda.okey)) {
     const okeySlotIdx = per.cozulmusTaslar.findIndex(
       (slot) => slot.okeyMi && slot.temsilRenk === ef.renk && slot.temsilSayi === ef.sayi
@@ -703,7 +681,6 @@ function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son' }) {
     }
   }
 
-  // 2. Seri başına/sonuna veya Gruba ekleme
   let yeniGuncelPer = null;
   if (per.tip === 'seri') {
     const denemeler =
@@ -769,9 +746,6 @@ function tasAt(oda, koltuk, tasId) {
   return { ok: true };
 }
 
-// ============================================================================
-// SÜRE DOLUMU VE BOT HAMLE MOTORU
-// ============================================================================
 function sureDolduOtomatikOyna(oda, koltuk) {
   if (oda.durum !== 'oynuyor' || oda.siraKoltuk !== koltuk) return;
   const oyuncu = oda.oyuncular[koltuk];
@@ -836,9 +810,6 @@ function botHamlesiYap(oda) {
   }
 }
 
-// ============================================================================
-// SOCKET.IO BAĞLANTI VE ODA OLAYLARI
-// ============================================================================
 io.on('connection', (socket) => {
   socket.on('oda_kur', ({ oyuncuAdi }, cb) => {
     const odaKodu = Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -1048,8 +1019,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`\n==================================================`);
-  console.log(`  101 OKEY YANYANA SUNUCUSU AKTIF!`);
-  console.log(`  Tarayicidan acin: http://localhost:${PORT}`);
-  console.log(`==================================================\n`);
+  console.log(`101 OKEY YANYANA SUNUCUSU AKTIF: http://localhost:${PORT}`);
 });
