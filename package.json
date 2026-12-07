@@ -1,0 +1,14 @@
+{
+  "name": "101-okey-yanyana",
+  "version": "1.0.0",
+  "description": "101 Okey Yanyana - Tam Kapsamlı Çevrimiçi Çok Oyunculu Web Oyunu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}
