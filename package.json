@@ -1,13 +1,12 @@
 {
   "name": "101-okey-yanyana",
-  "version": "4.6.0",
-  "description": "101 Okey Yanyana (Tekli & Esli Mod - Mobil & Web) - Made by Semih İpek",
+  "version": "4.7.0",
+  "description": "101 Okey Yanyana - Multiplayer & Bot 101 Okey (Katlamalı/Katlamasız, 4 Oyuncu Atılan Taş Takibi)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
     "express": "^4.19.2",
     "socket.io": "^4.7.5"
   }

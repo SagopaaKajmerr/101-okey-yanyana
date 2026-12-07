@@ -1,24 +1,12 @@
-# 101 Okey Yanyana — Tam Çevrimiçi Web Oyunu
+# 101 Okey Yanyana v4.7
 
-Tüm oyun kuralları, 101 puan hesaplama, seri/grup/çift per doğrulama, yandan taş alma, masaya işleme, Okey çalma, 30 saniyelik tur sayacı, yazboz ceza tablosu, masa sohbeti ve akıllı bot yapay zekasını içeren **eksiksiz, kuruluma hazır** projedir.
+**Geliştirici:** Semih İpek
 
-## Bilgisayarda Çalıştırma (Tek Tık)
+## v4.7 Yenilikleri
+1. **4 Oyuncunun Attığı Taşları Görme:** Masadaki tüm oyuncuların (`Sol Atılan`, `Üst Atılan`, `Sağ Atılan`, `Senin Attığın`) attığı taşlar kendi köşe slotlarında anlık olarak görünür. Yandan taş çekildiğinde alttaki taş ortaya çıkar; ayrıca **Atılan Taşlar** butonuna veya herhangi bir desteye dokunarak 4 oyuncunun attığı tüm taşların geçmişini kronolojik olarak görebilirsiniz.
+2. **Katlamalı / Katlamasız Mod ve Dinamik Baraj:** Oda kurulumunda **Katlamasız** (sabit 101 / 5 çift) veya **Katlamalı** seçilebilir. Katlamalı modda bir oyuncu el açtığında (örneğin 106 puanla), sonraki seri açacak oyuncu için baraj otomatik olarak **107**'ye yükselir; çift açıldığında ise çift barajı **+1** artar. Üst bardaki rozet ve ıstaka üzerindeki sayaçlar (`Per: X / 107`, `El Aç (107)`) canlı güncellenir ve yapay zeka botları da güncel baraja göre oynar.
 
-1. ZIP dosyasını bir klasöre çıkartın.
-2. **Windows** kullanıyorsanız `BASLAT.bat` dosyasına çift tıklayın (gerekli paketleri otomatik kurar ve tarayıcıda oyunu açar).
-3. **Mac / Linux** kullanıyorsanız terminalde `chmod +x baslat.sh && ./baslat.sh` komutunu çalıştırın.
-4. Manuel çalıştırmak için klasörde terminal açıp:
-   ```bash
-   npm install
-   npm start
-   ```
-   ardından tarayıcıda `http://localhost:3000` adresine gidin.
-
-## Arkadaşlarla İnternet Üzerinden Oynama (Ücretsiz Yayınlama)
-
-Arkadaşlarınızın kendi telefon veya bilgisayarlarından masanıza katılabilmesi için projeyi ücretsiz bir Node.js sunucusuna yükleyebilirsiniz:
-
-1. **Render.com** veya **Railway.app** üzerinde ücretsiz bir hesap açın.
-2. Bu klasörü GitHub'a yükleyin (veya doğrudan sürükleyip bırakın).
-3. **Build Command:** `npm install` — **Start Command:** `npm start` olarak ayarlayın.
-4. Size verilen `https://...onrender.com` adresini arkadaşlarınıza gönderin; herkes aynı anda oda koduyla masaya katılabilir!
+## Kurulum ve Çalıştırma
+- **Windows:** `BASLAT.bat` dosyasına çift tıklayın.
+- **Linux / macOS:** Terminalde `chmod +x baslat.sh && ./baslat.sh` çalıştırın.
+- Tarayıcıdan `http://localhost:3000` adresine girin.
