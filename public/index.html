@@ -768,8 +768,17 @@
 
     .meld-group.drop-hover {
       border-color: #4ade80;
-      background: rgba(34, 197, 94, 0.22);
-      transform: scale(1.04);
+      background: rgba(34, 197, 94, 0.28);
+      box-shadow: 0 0 18px rgba(74, 222, 128, 0.75);
+      transform: scale(1.16);
+      z-index: 35;
+    }
+
+    .tool-btn.open-cift.cift-ready-glow {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9) !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 14px rgba(14, 165, 233, 0.8);
+      animation: pulseGlow 1.1s infinite;
     }
 
     .meld-owner {
@@ -1286,18 +1295,32 @@
       position: fixed;
       right: 8px;
       left: 8px;
-      top: 40px;
-      max-width: 340px;
+      bottom: 132px;
+      max-width: 320px;
       margin-left: auto;
-      height: 300px;
-      background: rgba(15, 23, 42, 0.97);
-      border: 1px solid rgba(245, 197, 66, 0.35);
+      height: 220px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(245, 197, 66, 0.4);
       border-radius: 14px;
       z-index: 60;
       display: none;
       flex-direction: column;
       overflow: hidden;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (max-width: 768px) {
+      .tile-num {
+        font-size: 1.32rem !important;
+        font-weight: 900 !important;
+      }
+      .tile.mini .tile-num {
+        font-size: 0.86rem !important;
+      }
+      .rack-slot {
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
     }
     #chat-drawer.open { display: flex; }
 
@@ -2955,7 +2978,9 @@
 
       const btnOpenCift = document.getElementById('btn-open-cift');
       const eldenCiftBitiyor = !me.acmisMi && ciftGruplar.length > 0 && (gameState.benimElim.length - ciftGruplar.flat().length === 1);
-      btnOpenCift.disabled = !canAct || me.acmisMi || (ciftGruplar.length < 5 && !eldenCiftBitiyor);
+      const ciftHazir = canAct && !me.acmisMi && (ciftGruplar.length >= 5 || eldenCiftBitiyor);
+      btnOpenCift.disabled = !ciftHazir;
+      btnOpenCift.classList.toggle('cift-ready-glow', ciftHazir);
 
       const btnDiscard = document.getElementById('btn-discard');
       btnDiscard.disabled = !canAct || !selectedTileId || Boolean(gameState.yandanAlinanTasId);
@@ -3078,8 +3103,16 @@
         for (const d of s.elDetaylari) {
           const tr = document.createElement('tr');
           const takimEtiketi = isEsli ? ` <span style="font-size:0.68rem;color:#94a3b8;">(${d.takim === 0 ? 'T-A' : 'T-B'})</span>` : '';
+          let sebepRozeti = '';
+          if (d.elPuani < 0) {
+            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(34,197,94,0.2);color:#4ade80;font-size:0.62rem;">Kazanan (${d.elPuani})</span>`;
+          } else if (!d.acmisMi) {
+            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(239,68,68,0.2);color:#f87171;font-size:0.62rem;">Açmadı (+${d.elPuani})</span>`;
+          } else if (d.elPuani > 0) {
+            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(245,197,66,0.2);color:#fbbf24;font-size:0.62rem;">Kalan Taş (+${d.elPuani})</span>`;
+          }
           tr.innerHTML = `
-            <td><strong>${escapeHtml(d.ad)}</strong>${takimEtiketi}</td>
+            <td><strong>${escapeHtml(d.ad)}</strong>${takimEtiketi}${sebepRozeti}</td>
             <td>${d.acmisMi ? (d.ciftActi ? 'Çift Açtı' : 'Açtı') : 'Açmadı'}</td>
             <td style="color: ${d.elPuani < 0 ? '#4ade80' : d.elPuani === 0 ? '#7dd3fc' : '#fca5a5'}; font-weight: 700;">${d.elPuani > 0 ? '+' + d.elPuani : d.elPuani}</td>
             <td><strong>${d.toplamCeza}</strong></td>
@@ -3183,7 +3216,12 @@
     document.getElementById('btn-sort-cift-mobile').onclick = autoArrangeCift;
 
     document.getElementById('btn-open-seri').onclick = () => {
-      const { seriGruplar } = istakaGruplariniAnalizEt();
+      const me = gameState?.koltuklar?.[gameState?.benimKoltuk];
+      const { seriGruplar, seriPuan, ciftGruplar } = istakaGruplariniAnalizEt();
+      if (me && !me.acmisMi && ciftGruplar.length >= 5 && seriPuan < 101) {
+        showToast('5 çiftiniz hazır olduğu için Çift Açılıyor...');
+        return document.getElementById('btn-open-cift').click();
+      }
       if (seriGruplar.length === 0) {
         return showToast('Istakada geçerli per bulunamadı (12-13-1 yapılamaz).');
       }
