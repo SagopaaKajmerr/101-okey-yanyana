@@ -642,7 +642,7 @@ function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
   return { ok: true, toplamPuan };
 }
 
-function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son' }) {
+function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son', ciftAlani = false }) {
   if (oda.durum !== 'oynuyor' || oda.siraKoltuk !== koltuk || oda.turAsamasi !== 'atacak') {
     return { hata: 'Taş işlemek için sıranızda olmalı ve taş çekmiş olmalısınız.' };
   }
@@ -655,21 +655,89 @@ function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son' }) {
   const tasIdx = oyuncu.el.findIndex((t) => t.id === tasId);
   if (tasIdx === -1) return { hata: 'Taş elinizde bulunamadı.' };
 
-  const per = oda.yerdekiPerler.find((p) => p.id === hedefPerId);
-  if (!per) return { hata: 'Hedef per masada bulunamadı.' };
-
   const islenecekTas = oyuncu.el[tasIdx];
   const ef = efektifTas(islenecekTas, oda.okey);
+  const yerdekiCiftler = oda.yerdekiPerler.filter((p) => p.tip === 'cift');
 
+  // 1) Yerde açılmış ÇİFT varsa ve oyuncu çift alanına veya bir çifte taş işliyorsa:
+  const hedefPer = hedefPerId ? oda.yerdekiPerler.find((p) => p.id === hedefPerId) : null;
+
+  if (ciftAlani || (hedefPer && hedefPer.tip === 'cift')) {
+    if (yerdekiCiftler.length === 0) {
+      return { hata: 'Masada henüz açılmış çift bulunmuyor.' };
+    }
+
+    // Önce: Seçilen taş yerdeki bir çiftteki Okey'in yerine geçebiliyor mu? (Okey Çalma)
+    if (!gercekOkeyMi(islenecekTas, oda.okey)) {
+      const adayCiftler = hedefPer && hedefPer.tip === 'cift' ? [hedefPer, ...yerdekiCiftler] : yerdekiCiftler;
+      for (const ciftPer of adayCiftler) {
+        const okeySlotIdx = ciftPer.cozulmusTaslar.findIndex(
+          (slot) => slot.okeyMi && slot.temsilRenk === ef.renk && slot.temsilSayi === ef.sayi
+        );
+        if (okeySlotIdx !== -1) {
+          const calinanOkey = ciftPer.cozulmusTaslar[okeySlotIdx].tas;
+          ciftPer.taslar[okeySlotIdx] = islenecekTas;
+          ciftPer.cozulmusTaslar[okeySlotIdx] = {
+            tas: islenecekTas,
+            okeyMi: false,
+            temsilRenk: ef.renk,
+            temsilSayi: ef.sayi
+          };
+          oyuncu.el[tasIdx] = calinanOkey;
+          masaDurumuYayinla(oda);
+          return { ok: true, okeyCalindi: true };
+        }
+      }
+    }
+
+    // İkinci: Elindeki bu taşla eşleşen ikinci bir taş (veya Okey) varsa ÇİFT olarak yere düş!
+    let esIdx = -1;
+    for (let i = 0; i < oyuncu.el.length; i++) {
+      if (i === tasIdx) continue;
+      if (ciftCozumle([islenecekTas, oyuncu.el[i]], oda.okey).gecerli) {
+        esIdx = i;
+        break;
+      }
+    }
+
+    if (esIdx === -1) {
+      return { hata: 'Çift işlemek için elinizde bu taşın eşi bulunmalıdır.' };
+    }
+
+    const esTas = oyuncu.el[esIdx];
+    const ciftSonuc = ciftCozumle([islenecekTas, esTas], oda.okey);
+
+    oyuncu.el = oyuncu.el.filter((_, idx) => idx !== tasIdx && idx !== esIdx);
+    oda.yerdekiPerler.push({
+      id: `per_${Date.now()}_${koltuk}_cift_${Math.random().toString(36).slice(2, 6)}`,
+      sahipKoltuk: koltuk,
+      tip: 'cift',
+      taslar: ciftSonuc.taslar,
+      cozulmusTaslar: ciftSonuc.cozulmusTaslar
+    });
+
+    if (oyuncu.el.length === 0) {
+      eliBitir(oda, koltuk, { ciftBitti: oyuncu.ciftActi });
+      return { ok: true };
+    }
+
+    masaDurumuYayinla(oda);
+    return { ok: true, ciftIslendi: true };
+  }
+
+  // 2) SERİ veya GRUP perine taş işleme:
+  if (!hedefPer) return { hata: 'Hedef per masada bulunamadı.' };
+
+  // Yerdeki seri/grup perinden Okey çalma kontrolü
   if (!gercekOkeyMi(islenecekTas, oda.okey)) {
-    const okeySlotIdx = per.cozulmusTaslar.findIndex(
+    const okeySlotIdx = hedefPer.cozulmusTaslar.findIndex(
       (slot) => slot.okeyMi && slot.temsilRenk === ef.renk && slot.temsilSayi === ef.sayi
     );
 
     if (okeySlotIdx !== -1) {
-      const calinanOkey = per.cozulmusTaslar[okeySlotIdx].tas;
-      per.taslar[okeySlotIdx] = islenecekTas;
-      per.cozulmusTaslar[okeySlotIdx] = {
+      const calinanOkey = hedefPer.cozulmusTaslar[okeySlotIdx].tas;
+      hedefPer.taslar[okeySlotIdx] = islenecekTas;
+      hedefPer.cozulmusTaslar[okeySlotIdx] = {
         tas: islenecekTas,
         okeyMi: false,
         temsilRenk: ef.renk,
@@ -682,11 +750,11 @@ function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son' }) {
   }
 
   let yeniGuncelPer = null;
-  if (per.tip === 'seri') {
+  if (hedefPer.tip === 'seri') {
     const denemeler =
       yon === 'bas'
-        ? [[islenecekTas, ...per.taslar], [...per.taslar, islenecekTas]]
-        : [[...per.taslar, islenecekTas], [islenecekTas, ...per.taslar]];
+        ? [[islenecekTas, ...hedefPer.taslar], [...hedefPer.taslar, islenecekTas]]
+        : [[...hedefPer.taslar, islenecekTas], [islenecekTas, ...hedefPer.taslar]];
     for (const aday of denemeler) {
       const res = seriCozumle(aday, oda.okey);
       if (res.gecerli) {
@@ -694,8 +762,8 @@ function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son' }) {
         break;
       }
     }
-  } else if (per.tip === 'grup') {
-    const res = grupCozumle([...per.taslar, islenecekTas], oda.okey);
+  } else if (hedefPer.tip === 'grup') {
+    const res = grupCozumle([...hedefPer.taslar, islenecekTas], oda.okey);
     if (res.gecerli) yeniGuncelPer = res;
   }
 
@@ -704,8 +772,8 @@ function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son' }) {
   }
 
   oyuncu.el.splice(tasIdx, 1);
-  per.taslar = yeniGuncelPer.taslar;
-  per.cozulmusTaslar = yeniGuncelPer.cozulmusTaslar;
+  hedefPer.taslar = yeniGuncelPer.taslar;
+  hedefPer.cozulmusTaslar = yeniGuncelPer.cozulmusTaslar;
 
   if (oyuncu.el.length === 0) {
     eliBitir(oda, koltuk, { ciftBitti: oyuncu.ciftActi });
@@ -797,6 +865,7 @@ function botHamlesiYap(oda) {
     for (const tas of [...bot.el]) {
       if (bot.el.length <= 1) break;
       for (const per of oda.yerdekiPerler) {
+        if (per.tip === 'cift' && bot.el.length <= 2) continue;
         const res = tasIsle(oda, bot.koltuk, { tasId: tas.id, hedefPerId: per.id });
         if (res.ok) break;
       }
@@ -1019,5 +1088,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`101 OKEY YANYANA SUNUCUSU AKTIF: http://localhost:${PORT}`);
+  console.log(`101 OKEY YANYANA SUNUCUSU AKTIF (Made by Semih Ipek): http://localhost:${PORT}`);
 });

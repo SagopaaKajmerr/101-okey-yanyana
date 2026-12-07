@@ -1,5 +1,5 @@
 @echo off
-title 101 Okey Yanyana Sunucusu (v1.1 Mobil)
+title 101 Okey Yanyana Sunucusu - Made by Semih Ipek
 cd /d "%~dp0"
 where node >nul 2>nul
 if %errorlevel% neq 0 (
