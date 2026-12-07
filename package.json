@@ -1,7 +1,7 @@
 {
   "name": "101-okey-yanyana",
-  "version": "2.0.0",
-  "description": "101 Okey Yanyana - Made by Semih İpek",
+  "version": "3.0.0",
+  "description": "101 Okey Yanyana (Tekli & Esli Mod) - Made by Semih İpek",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
