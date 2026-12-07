@@ -1,4 +1,429 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#062516" />
+  <title>101 Okey Yanyana — Made by Semih İpek</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --felt-dark: #062516;
+      --felt-mid: #0c4429;
+      --felt-light: #14633d;
+      --board-bg: rgba(4, 24, 14, 0.56);
+      --wood-dark: #2c1409;
+      --wood-mid: #532612;
+      --wood-light: #824020;
+      --gold: #f5c542;
+      --tile-bg: #fcf7eb;
+      --tile-border: #d9ccb4;
+      --tile-shadow: #b5a58a;
+      --c-sari: #d97706;
+      --c-mavi: #0284c7;
+      --c-siyah: #1e293b;
+      --c-kirmizi: #dc2626;
+    }
 
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 42%, var(--felt-light) 0%, var(--felt-mid) 56%, var(--felt-dark) 100%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    /* ================= LOBİ & FİZİKSEL MASA SEÇİCİ ================= */
+    #lobby-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      background: radial-gradient(circle at center, rgba(17, 92, 55, 0.97) 0%, rgba(4, 22, 13, 0.99) 100%);
+      overflow-y: auto;
+    }
+
+    .lobby-card {
+      width: 100%;
+      max-width: 480px;
+      background: linear-gradient(165deg, rgba(18, 43, 31, 0.98), rgba(8, 22, 15, 0.99));
+      border: 2px solid rgba(245, 197, 66, 0.42);
+      border-radius: 20px;
+      padding: 16px 16px 14px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.72);
+      max-height: 96dvh;
+      overflow-y: auto;
+    }
+
+    .logo-title {
+      text-align: center;
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: var(--gold);
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    .logo-sub {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      margin-top: 2px;
+      margin-bottom: 10px;
+    }
+
+    .conn-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.74rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 10px;
+    }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+    .field-label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.4);
+      color: #fff;
+      font-size: 16px;
+      outline: none;
+    }
+    .text-input:focus { border-color: var(--gold); }
+
+    .settings-panel {
+      margin-top: 10px;
+      padding: 10px 11px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(245, 197, 66, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .settings-title {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .mode-toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .mode-btn {
+      padding: 8px 8px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(180deg, #fcd34d, #d97706);
+      color: #1e1b18;
+      box-shadow: 0 2px 10px rgba(217, 119, 6, 0.4);
+    }
+
+    .penalty-mode-card {
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.18s;
+      cursor: pointer;
+    }
+
+    .penalty-mode-card.active {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.55);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.25);
+    }
+
+    .penalty-mode-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .penalty-mode-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .penalty-pill {
+      font-size: 0.66rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      letter-spacing: 0.4px;
+    }
+
+    .penalty-mode-card.active .penalty-pill {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: #ffffff;
+    }
+
+    .penalty-mode-desc {
+      font-size: 0.65rem;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: #e2e8f0;
+      font-weight: 700;
+    }
+
+    .time-pill {
+      background: rgba(245, 197, 66, 0.2);
+      color: var(--gold);
+      border: 1px solid rgba(245, 197, 66, 0.45);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 900;
+    }
+
+    input[type="range"].timer-slider {
+      width: 100%;
+      accent-color: var(--gold);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .physical-table-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .physical-table-arena {
+      width: 100%;
+      max-width: 330px;
+      height: 186px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .physical-felt-surface {
+      width: 166px;
+      height: 98px;
+      border-radius: 20px;
+      background: radial-gradient(circle, #157347 0%, #093d24 100%);
+      border: 5px solid #6b3317;
+      box-shadow:
+        0 0 0 2px #2b1206,
+        0 10px 24px rgba(0, 0, 0, 0.65),
+        inset 0 0 16px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px;
+      z-index: 1;
+    }
+
+    .table-center-mode {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 0.4px;
+    }
+
+    .table-center-sub {
+      font-size: 0.63rem;
+      color: #d1fae5;
+      margin-top: 2px;
+    }
+
+    .chair-btn {
+      position: absolute;
+      width: 94px;
+      min-height: 42px;
+      padding: 4px 6px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      z-index: 3;
+      transition: transform 0.14s, border-color 0.15s, box-shadow 0.15s;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .chair-btn:hover:not(.occupied-other) {
+      transform: scale(1.05);
+      border-color: var(--gold);
+    }
+
+    .chair-btn.selected-me {
+      background: linear-gradient(180deg, rgba(245, 197, 66, 0.28), rgba(180, 83, 9, 0.45));
+      border-color: var(--gold);
+      box-shadow: 0 0 16px rgba(245, 197, 66, 0.65);
+    }
+
+    .chair-btn.occupied-other {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: #34d399;
+      cursor: default;
+    }
+
+    .chair-btn.team-a { border-bottom: 3px solid #38bdf8; }
+    .chair-btn.team-b { border-bottom: 3px solid #f472b6; }
+
+    .chair-tag {
+      font-size: 0.58rem;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    .chair-pos-0 { bottom: 2px; left: 50%; transform: translateX(-50%); }
+    .chair-pos-0:hover:not(.occupied-other) { transform: translateX(-50%) scale(1.05); }
+    .chair-pos-2 { top: 2px; left: 50%; transform: translateX(-50%); }
+    .chair-pos-2:hover:not(.occupied-other) { transform: translateX(-50%) scale(1.05); }
+    .chair-pos-3 { left: 2px; top: 50%; transform: translateY(-50%); width: 80px; }
+    .chair-pos-3:hover:not(.occupied-other) { transform: translateY(-50%) scale(1.05); }
+    .chair-pos-1 { right: 2px; top: 50%; transform: translateY(-50%); width: 80px; }
+    .chair-pos-1:hover:not(.occupied-other) { transform: translateY(-50%) scale(1.05); }
+
+    .btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      transition: transform 0.1s, opacity 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-gold {
+      width: 100%;
+      background: linear-gradient(180deg, #fcd34d, #d97706);
+      color: #1e1b18;
+      box-shadow: 0 4px 15px rgba(217, 119, 6, 0.35);
+      margin-top: 10px;
+    }
+
+    .btn-emerald { background: linear-gradient(180deg, #10b981, #047857); color: #fff; }
+    .btn-slate { background: rgba(255, 255, 255, 0.12); color: #f1f5f9; border: 1px solid rgba(255, 255, 255, 0.16); }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 11px 0;
+      color: #94a3b8;
+      font-size: 0.72rem;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12); }
+
+    .join-row { display: flex; gap: 8px; }
+
+    .waiting-box {
+      margin-top: 8px;
+      padding: 11px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(245, 197, 66, 0.3);
+    }
+
+    .room-code-display {
+      display: flex;
+      align-items: center;
       justify-content: space-between;
       background: rgba(245, 197, 66, 0.12);
       border: 1px dashed var(--gold);
@@ -52,10 +477,7 @@
     }
     .badge-gold { color: var(--gold); border-color: rgba(245, 197, 66, 0.4); background: rgba(245, 197, 66, 0.12); cursor: pointer; }
     .badge-team { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.14); }
-    .badge-katlamali { color: #e9d5ff; border-color: rgba(192, 132, 252, 0.55); background: rgba(147, 51, 234, 0.22); font-weight: 900; cursor: pointer; }
-    .badge-katlamasiz { color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.12); cursor: pointer; }
-    .badge-penalty { color: #fca5a5; border-color: rgba(248, 113, 113, 0.55); background: rgba(239, 68, 68, 0.22); font-weight: 900; cursor: pointer; }
-    .rule-hint-text { font-size: 0.65rem; line-height: 1.35; color: #cbd5e1; margin-top: 4px; }
+    .badge-penalty { color: #fca5a5; border-color: rgba(248, 113, 113, 0.55); background: rgba(239, 68, 68, 0.2); font-weight: 900; }
 
     #toast.penalty-alert {
       background: linear-gradient(135deg, rgba(153, 27, 27, 0.96), rgba(185, 28, 28, 0.96));
@@ -1077,7 +1499,7 @@
   <div id="lobby-screen">
     <div class="lobby-card">
       <div class="logo-title">101 OKEY YANYANA</div>
-      <div class="logo-sub">Resmi 101 Kuralları • Katlamalı &amp; Ekstra Cezalı Sistem</div>
+      <div class="logo-sub">Resmi 101 Kuralları • Tekli &amp; Eşli Masa</div>
 
       <div class="conn-pill">
         <span id="conn-dot" class="dot"></span>
@@ -1099,24 +1521,13 @@
             </div>
           </div>
 
-          <div>
-            <div class="field-label" style="margin-bottom: 4px;">Açılış Sistemi</div>
-            <div class="mode-toggle-group">
-              <button type="button" id="btn-rule-katlamasiz" class="mode-btn active">📏 Katlamasız (101)</button>
-              <button type="button" id="btn-rule-katlamali" class="mode-btn">📈 Katlamalı (Artan)</button>
-            </div>
-            <div id="katlamali-rule-desc" class="rule-hint-text">
-              Açılış barajı sabit 101 puan (veya 5 çift) olarak kalır.
-            </div>
-          </div>
-
           <div id="btn-toggle-ekstra-cezali" class="penalty-mode-card" role="button" tabindex="0">
             <div class="penalty-mode-top">
-              <span class="penalty-mode-title">🔥 Ekstra Cezalı Sistem</span>
+              <span class="penalty-mode-title">🔥 Ekstra Cezalı Mod</span>
               <span id="ekstra-cezali-pill" class="penalty-pill">KAPALI</span>
             </div>
             <div class="penalty-mode-desc">
-              Yandan alınan taşla açılırsa atana ceza (Seri ×10, Çift ×20), yerden okey çalınırsa sahibine +101, yandan alıp geri bırakmaya ve hatalı açışa +101 ceza yazılır.
+              Yandan alınan taşla açılırsa atana ceza (Seri ×10, Çift ×20) ve yerden okey çalınırsa sahibine +100 ceza yazılır.
             </div>
           </div>
 
@@ -1185,8 +1596,7 @@
       <span class="badge badge-gold" id="top-room-badge" title="Kodu ve davet linkini kopyala">ODA: -----</span>
       <span class="badge" id="top-hand-badge">EL #1</span>
       <span class="badge badge-team" id="top-mode-badge">TEKLİ</span>
-      <span class="badge badge-katlamasiz" id="top-katlamali-badge" title="Güncel açılış barajı">📏 101</span>
-      <span class="badge badge-penalty" id="top-penalty-badge" style="display: none;" title="Ceza dökümünü gör">🔥 CEZALI</span>
+      <span class="badge badge-penalty" id="top-penalty-badge" style="display: none;">🔥 CEZALI</span>
     </div>
     <div class="top-group">
       <button id="btn-sound" class="icon-btn" title="Taş Sesleri">🔊</button>
@@ -1308,7 +1718,6 @@
           <tr>
             <th>Oyuncu</th>
             <th>Durum</th>
-            <th>Anlık</th>
             <th>Son El</th>
             <th>Toplam</th>
           </tr>
@@ -1518,7 +1927,6 @@
     let lastUrgentSecond = -1;
 
     let selectedOyunModu = 'tekli';
-    let selectedKatlamali = false;
     let selectedEkstraCezali = false;
     let selectedTurSuresiSn = 30;
     let preCreateSeat = 0;
@@ -1551,18 +1959,15 @@
       } catch (_) {}
     }
 
-    function renderPhysicalTableMap(containerId, { mode = 'tekli', katlamali = false, ekstraCezali = false, turnSec = 30, seats = [null, null, null, null], mySeat = 0, isWaitingRoom = false }) {
+    function renderPhysicalTableMap(containerId, { mode = 'tekli', turnSec = 30, seats = [null, null, null, null], mySeat = 0, isWaitingRoom = false }) {
       const container = document.getElementById(containerId);
       if (!container) return;
 
       const isEsli = mode === 'esli';
-      const ruleTag = katlamali ? '📈 Katlamalı' : '📏 Katlamasız';
-      const penaltyTag = ekstraCezali ? ' • 🔥 Cezalı' : '';
       container.innerHTML = `
         <div class="physical-felt-surface">
           <div class="table-center-mode">${isEsli ? '🤝 EŞLİ MASA' : '👤 TEKLİ MASA'}</div>
-          <div class="table-center-sub">${ruleTag}${penaltyTag}</div>
-          <div class="table-center-sub" style="opacity:0.85;">${turnSec} sn hamle</div>
+          <div class="table-center-sub">${turnSec} sn hamle</div>
         </div>
       `;
 
@@ -1592,7 +1997,13 @@
           playTileSound('pick');
           if (!isWaitingRoom) {
             preCreateSeat = i;
-            refreshCreateTablePreview();
+            renderPhysicalTableMap('create-table-map', {
+              mode: selectedOyunModu,
+              turnSec: selectedTurSuresiSn,
+              seats: [null, null, null, null],
+              mySeat: preCreateSeat,
+              isWaitingRoom: false
+            });
           } else {
             if (isMe || occupant) return;
             socket?.emit('koltuk_degistir', { hedefKoltuk: i }, (res) => {
@@ -1605,63 +2016,43 @@
       }
     }
 
-    function refreshCreateTablePreview() {
+    const savedName = localStorage.getItem('okey101_name') || '';
+    document.getElementById('player-name').value = savedName;
+    document.getElementById('player-name').addEventListener('input', () => {
       renderPhysicalTableMap('create-table-map', {
         mode: selectedOyunModu,
-        katlamali: selectedKatlamali,
-        ekstraCezali: selectedEkstraCezali,
         turnSec: selectedTurSuresiSn,
         seats: [null, null, null, null],
         mySeat: preCreateSeat,
         isWaitingRoom: false
       });
-    }
-
-    const savedName = localStorage.getItem('okey101_name') || '';
-    document.getElementById('player-name').value = savedName;
-    document.getElementById('player-name').addEventListener('input', refreshCreateTablePreview);
+    });
 
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('oda')) {
       document.getElementById('join-code-input').value = urlParams.get('oda').toUpperCase();
     }
 
-    refreshCreateTablePreview();
+    renderPhysicalTableMap('create-table-map', {
+      mode: selectedOyunModu,
+      turnSec: selectedTurSuresiSn,
+      seats: [null, null, null, null],
+      mySeat: preCreateSeat,
+      isWaitingRoom: false
+    });
 
     document.getElementById('btn-mode-tekli').onclick = () => {
       selectedOyunModu = 'tekli';
       document.getElementById('btn-mode-tekli').classList.add('active');
       document.getElementById('btn-mode-esli').classList.remove('active');
-      playTileSound('pick');
-      refreshCreateTablePreview();
+      renderPhysicalTableMap('create-table-map', { mode: selectedOyunModu, turnSec: selectedTurSuresiSn, mySeat: preCreateSeat });
     };
 
     document.getElementById('btn-mode-esli').onclick = () => {
       selectedOyunModu = 'esli';
       document.getElementById('btn-mode-esli').classList.add('active');
       document.getElementById('btn-mode-tekli').classList.remove('active');
-      playTileSound('pick');
-      refreshCreateTablePreview();
-    };
-
-    document.getElementById('btn-rule-katlamasiz').onclick = () => {
-      selectedKatlamali = false;
-      document.getElementById('btn-rule-katlamasiz').classList.add('active');
-      document.getElementById('btn-rule-katlamali').classList.remove('active');
-      document.getElementById('katlamali-rule-desc').textContent =
-        'Açılış barajı sabit 101 puan (veya 5 çift) olarak kalır.';
-      playTileSound('pick');
-      refreshCreateTablePreview();
-    };
-
-    document.getElementById('btn-rule-katlamali').onclick = () => {
-      selectedKatlamali = true;
-      document.getElementById('btn-rule-katlamali').classList.add('active');
-      document.getElementById('btn-rule-katlamasiz').classList.remove('active');
-      document.getElementById('katlamali-rule-desc').textContent =
-        'İlk açılış 101 (veya 5 çift); sonraki her açılış bir önceki açanın en az +1 fazlası olmalıdır.';
-      playTileSound('pick');
-      refreshCreateTablePreview();
+      renderPhysicalTableMap('create-table-map', { mode: selectedOyunModu, turnSec: selectedTurSuresiSn, mySeat: preCreateSeat });
     };
 
     const toggleEkstraCezaliBtn = document.getElementById('btn-toggle-ekstra-cezali');
@@ -1670,7 +2061,6 @@
       toggleEkstraCezaliBtn.classList.toggle('active', selectedEkstraCezali);
       document.getElementById('ekstra-cezali-pill').textContent = selectedEkstraCezali ? 'AÇIK' : 'KAPALI';
       playTileSound('pick');
-      refreshCreateTablePreview();
     };
     toggleEkstraCezaliBtn.onkeydown = (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -1682,7 +2072,7 @@
     document.getElementById('turn-time-slider').oninput = (e) => {
       selectedTurSuresiSn = Number(e.target.value);
       document.getElementById('turn-time-label').textContent = `${selectedTurSuresiSn} sn`;
-      refreshCreateTablePreview();
+      renderPhysicalTableMap('create-table-map', { mode: selectedOyunModu, turnSec: selectedTurSuresiSn, mySeat: preCreateSeat });
     };
 
     if (typeof io !== 'undefined') {
@@ -2156,12 +2546,10 @@
         const doluSayisi = gameState.koltuklar.filter(Boolean).length;
         document.getElementById('waiting-player-count').textContent = `${doluSayisi}/4 Oyuncu Hazır`;
         document.getElementById('waiting-settings-badge').textContent =
-          `${gameState.oyunModu === 'esli' ? '🤝 Eşli' : '👤 Tekli'} • ${gameState.katlamali ? '📈 Katlamalı' : '📏 Katlamasız'}${gameState.ekstraCezali ? ' • 🔥 Ekstra Cezalı' : ''} • ${gameState.turSuresiSn} sn`;
+          `${gameState.oyunModu === 'esli' ? '🤝 Eşli' : '👤 Tekli'}${gameState.ekstraCezali ? ' • 🔥 Ekstra Cezalı' : ''} • ${gameState.turSuresiSn} sn`;
 
         renderPhysicalTableMap('waiting-table-map', {
           mode: gameState.oyunModu,
-          katlamali: gameState.katlamali,
-          ekstraCezali: gameState.ekstraCezali,
           turnSec: gameState.turSuresiSn,
           seats: gameState.koltuklar,
           mySeat: gameState.benimKoltuk,
@@ -2194,23 +2582,9 @@
         modeBadge.textContent = `TEKLİ ${gameState.turSuresiSn}s`;
       }
 
-      const katlamaliBadge = document.getElementById('top-katlamali-badge');
-      if (katlamaliBadge) {
-        const hedefBaraj = gameState.katlamali ? (gameState.guncelAcmaBaraji || 101) : 101;
-        if (gameState.katlamali) {
-          katlamaliBadge.className = 'badge badge-katlamali';
-          katlamaliBadge.textContent = `📈 KATLAMALI (${hedefBaraj}+)`;
-        } else {
-          katlamaliBadge.className = 'badge badge-katlamasiz';
-          katlamaliBadge.textContent = '📏 KATLAMASIZ';
-        }
-      }
-
       const penaltyBadge = document.getElementById('top-penalty-badge');
       if (penaltyBadge) {
-        const cezaSayisi = Array.isArray(gameState.anlikCezalar) ? gameState.anlikCezalar.length : 0;
         penaltyBadge.style.display = gameState.ekstraCezali ? 'inline-flex' : 'none';
-        penaltyBadge.textContent = cezaSayisi > 0 ? `🔥 CEZALI (${cezaSayisi})` : '🔥 CEZALI';
       }
 
       const rightSeat = (mySeat + 1) % 4;
@@ -2326,12 +2700,8 @@
       const seriPerler = gameState.yerdekiPerler.filter((p) => p.tip !== 'cift');
       const ciftPerler = gameState.yerdekiPerler.filter((p) => p.tip === 'cift');
 
-      const aktifBaraj = gameState.katlamali ? (gameState.guncelAcmaBaraji || 101) : 101;
-      const aktifCiftBaraj = gameState.katlamali ? (gameState.guncelCiftBaraji || 5) : 5;
-      document.getElementById('seri-count-badge').textContent =
-        gameState.katlamali ? `${seriPerler.length} Per • Baraj: ${aktifBaraj}+` : `${seriPerler.length} Per`;
-      document.getElementById('cift-open-badge').textContent =
-        gameState.katlamali ? `${ciftPerler.length} Çift • Baraj: ${aktifCiftBaraj}+` : `${ciftPerler.length} Çift`;
+      document.getElementById('seri-count-badge').textContent = `${seriPerler.length} Per`;
+      document.getElementById('cift-open-badge').textContent = `${ciftPerler.length} Çift`;
 
       const me = gameState.koltuklar[gameState.benimKoltuk];
       const canMeld =
@@ -2862,32 +3232,28 @@
       const isMyTurn = gameState.durum === 'oynuyor' && gameState.siraKoltuk === gameState.benimKoltuk;
       const canAct = isMyTurn && gameState.turAsamasi === 'atacak';
 
-      const hedefBaraj = gameState.katlamali ? (gameState.guncelAcmaBaraji || 101) : 101;
-      const hedefCift = gameState.katlamali ? (gameState.guncelCiftBaraji || 5) : 5;
-
       const seriPill = document.getElementById('seri-score-pill');
       if (me.acmisMi && me.ciftActi) {
         seriPill.textContent = 'Çift Açıldı';
         seriPill.classList.remove('ready');
       } else {
-        seriPill.textContent = me.acmisMi ? `Yeni Per: ${seriPuan}` : `Per: ${seriPuan} / ${hedefBaraj}`;
-        seriPill.classList.toggle('ready', me.acmisMi ? seriGruplar.length > 0 : seriPuan >= hedefBaraj);
+        seriPill.textContent = me.acmisMi ? `Yeni Per: ${seriPuan}` : `Per: ${seriPuan} / 101`;
+        seriPill.classList.toggle('ready', me.acmisMi ? seriGruplar.length > 0 : seriPuan >= 101);
       }
 
       const ciftPill = document.getElementById('cift-count-pill');
-      ciftPill.textContent = `Çift: ${ciftGruplar.length} / ${hedefCift}`;
-      ciftPill.classList.toggle('ready', !me.acmisMi && ciftGruplar.length >= hedefCift);
+      ciftPill.textContent = `Çift: ${ciftGruplar.length} / 5`;
+      ciftPill.classList.toggle('ready', !me.acmisMi && ciftGruplar.length >= 5);
 
       const btnOpenSeri = document.getElementById('btn-open-seri');
-      btnOpenSeri.textContent = me.acmisMi ? 'Per İndir' : `El Aç (${hedefBaraj}+)`;
+      btnOpenSeri.textContent = me.acmisMi ? 'Per İndir' : 'El Aç (101+)';
       const seriYasak = me.acmisMi && me.ciftActi;
       const eldenSeriBitiyor = !me.acmisMi && seriGruplar.length > 0 && (gameState.benimElim.length - seriGruplar.flat().length === 1);
-      btnOpenSeri.disabled = !canAct || seriYasak || (me.acmisMi ? seriGruplar.length === 0 : (seriPuan < hedefBaraj && !eldenSeriBitiyor));
+      btnOpenSeri.disabled = !canAct || seriYasak || (me.acmisMi ? seriGruplar.length === 0 : (seriPuan < 101 && !eldenSeriBitiyor));
 
       const btnOpenCift = document.getElementById('btn-open-cift');
-      btnOpenCift.textContent = !me.acmisMi && hedefCift > 5 ? `Çift Aç (${hedefCift})` : 'Çift Aç';
       const eldenCiftBitiyor = !me.acmisMi && ciftGruplar.length > 0 && (gameState.benimElim.length - ciftGruplar.flat().length === 1);
-      const ciftHazir = canAct && !me.acmisMi && (ciftGruplar.length >= hedefCift || eldenCiftBitiyor);
+      const ciftHazir = canAct && !me.acmisMi && (ciftGruplar.length >= 5 || eldenCiftBitiyor);
       btnOpenCift.disabled = !ciftHazir;
       btnOpenCift.classList.toggle('cift-ready-glow', ciftHazir);
 
@@ -2896,7 +3262,6 @@
 
       const btnUndo = document.getElementById('btn-undo-side');
       btnUndo.style.display = isMyTurn && gameState.yandanAlinanTasId ? 'inline-block' : 'none';
-      btnUndo.textContent = gameState.ekstraCezali ? 'Geri Al (+101)' : 'Geri Al';
     }
 
     // =========================================================================
@@ -3004,35 +3369,26 @@
       }
 
       tbody.innerHTML = '';
-      const aktifKurallar = `${isEsli ? 'Eşli (2v2)' : 'Tekli'} • ${gameState.katlamali ? '📈 Katlamalı' : '📏 Katlamasız'}${gameState.ekstraCezali ? ' • 🔥 Ekstra Cezalı' : ''}`;
-
       if (isEndOfHand && gameState.sonSonuc) {
         const s = gameState.sonSonuc;
         title.textContent = s.elIptal ? `El #${s.elNo} Tekrarlanacak` : `El #${s.elNo} Tamamlandı!`;
-        const bonusList = [];
-        if (s.okeyAtti) bonusList.push('Okey Attı');
-        if (s.ciftBitti) bonusList.push('Çift Bitti');
-        if (s.eldenBitti) bonusList.push('Elden Bitti');
-        const bonusStr = bonusList.length > 0 ? ` (${bonusList.join(' + ')} → ×${s.carpan}!)` : '';
-        sub.textContent = s.elIptal ? s.kazananAd : `Kazanan: ${s.kazananAd}${bonusStr} • ${aktifKurallar}`;
+        let bonusStr = s.okeyAtti ? ' (Okey Attı x2!)' : s.ciftBitti ? ' (Çift Bitti x2!)' : s.eldenBitti ? ' (Elden Bitti x2!)' : '';
+        sub.textContent = s.elIptal ? s.kazananAd : `Kazanan: ${s.kazananAd}${bonusStr}`;
 
         for (const d of s.elDetaylari) {
           const tr = document.createElement('tr');
           const takimEtiketi = isEsli ? ` <span style="font-size:0.68rem;color:#94a3b8;">(${d.takim === 0 ? 'T-A' : 'T-B'})</span>` : '';
-          const elSonuVal = typeof d.elSonuPuani === 'number' ? d.elSonuPuani : d.elPuani;
-          const anlikVal = d.elAnlikCeza || 0;
           let sebepRozeti = '';
-          if (elSonuVal < 0) {
-            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(34,197,94,0.2);color:#4ade80;font-size:0.62rem;">Kazanan (${elSonuVal})</span>`;
+          if (d.elPuani < 0) {
+            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(34,197,94,0.2);color:#4ade80;font-size:0.62rem;">Kazanan (${d.elPuani})</span>`;
           } else if (!d.acmisMi) {
-            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(239,68,68,0.2);color:#f87171;font-size:0.62rem;">Açmadı (+${elSonuVal})</span>`;
-          } else if (elSonuVal > 0) {
-            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(245,197,66,0.2);color:#fbbf24;font-size:0.62rem;">Kalan Taş (+${elSonuVal})</span>`;
+            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(239,68,68,0.2);color:#f87171;font-size:0.62rem;">Açmadı (+${d.elPuani})</span>`;
+          } else if (d.elPuani > 0) {
+            sebepRozeti = `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:rgba(245,197,66,0.2);color:#fbbf24;font-size:0.62rem;">Kalan Taş (+${d.elPuani})</span>`;
           }
           tr.innerHTML = `
             <td><strong>${escapeHtml(d.ad)}</strong>${takimEtiketi}${sebepRozeti}</td>
             <td>${d.acmisMi ? (d.ciftActi ? 'Çift Açtı' : 'Açtı') : 'Açmadı'}</td>
-            <td style="color: ${anlikVal > 0 ? '#f87171' : '#94a3b8'}; font-weight: 700;">${anlikVal > 0 ? '+' + anlikVal : '0'}</td>
             <td style="color: ${d.elPuani < 0 ? '#4ade80' : d.elPuani === 0 ? '#7dd3fc' : '#fca5a5'}; font-weight: 700;">${d.elPuani > 0 ? '+' + d.elPuani : d.elPuani}</td>
             <td><strong>${d.toplamCeza}</strong></td>
           `;
@@ -3041,16 +3397,14 @@
         nextBtn.style.display = 'inline-flex';
       } else {
         title.textContent = 'Yazboz Puan Durumu';
-        sub.textContent = `Oynanan El: ${gameState.elSayisi} • ${aktifKurallar}`;
+        sub.textContent = `Oynanan El: ${gameState.elSayisi} • Mod: ${isEsli ? 'Eşli (2v2)' : 'Tekli'}${gameState.ekstraCezali ? ' • 🔥 Ekstra Cezalı' : ''}`;
         for (const p of gameState.koltuklar) {
           if (!p) continue;
           const tr = document.createElement('tr');
           const takimEtiketi = isEsli ? ` <span style="font-size:0.68rem;color:#94a3b8;">(${p.takim === 0 ? 'T-A' : 'T-B'})</span>` : '';
-          const anlikVal = p.elAnlikCeza || 0;
           tr.innerHTML = `
             <td><strong>${escapeHtml(p.ad)}</strong>${takimEtiketi}</td>
             <td>${p.acmisMi ? (p.ciftActi ? 'Çift Açtı' : 'Açtı ✓') : 'Açmadı'}</td>
-            <td style="color: ${anlikVal > 0 ? '#f87171' : '#94a3b8'}; font-weight: 700;">${anlikVal > 0 ? '+' + anlikVal : '0'}</td>
             <td>-</td>
             <td><strong>${p.toplamCeza}</strong></td>
           `;
@@ -3090,7 +3444,6 @@
       socket.emit('oda_kur', {
         oyuncuAdi: ad,
         oyunModu: selectedOyunModu,
-        katlamali: selectedKatlamali,
         ekstraCezali: selectedEkstraCezali,
         turSuresiSn: selectedTurSuresiSn,
         seciliKoltuk: preCreateSeat
@@ -3157,11 +3510,9 @@
 
     document.getElementById('btn-open-seri').onclick = () => {
       const me = gameState?.koltuklar?.[gameState?.benimKoltuk];
-      const hedefBaraj = gameState?.katlamali ? (gameState.guncelAcmaBaraji || 101) : 101;
-      const hedefCift = gameState?.katlamali ? (gameState.guncelCiftBaraji || 5) : 5;
       const { seriGruplar, seriPuan, ciftGruplar } = istakaGruplariniAnalizEt();
-      if (me && !me.acmisMi && ciftGruplar.length >= hedefCift && seriPuan < hedefBaraj) {
-        showToast(`${hedefCift} çiftiniz hazır olduğu için Çift Açılıyor...`);
+      if (me && !me.acmisMi && ciftGruplar.length >= 5 && seriPuan < 101) {
+        showToast('5 çiftiniz hazır olduğu için Çift Açılıyor...');
         return document.getElementById('btn-open-cift').click();
       }
       if (seriGruplar.length === 0) {
@@ -3170,13 +3521,7 @@
       socket?.emit('el_ac', { tip: 'seri', perGruplari: seriGruplar }, (res) => {
         if (res?.hata) return showToast(res.hata);
         playTileSound('open');
-        if (res?.eldenBitmeyeGidiyor) {
-          showToast('Elden açıldı! Son 1 taşını atarak bitirebilirsin!');
-        } else if (gameState?.katlamali && res?.yeniBaraj) {
-          showToast(`El açıldı! (${res.toplamPuan} Puan • Yeni Katlamalı Baraj: ${res.yeniBaraj}+)`);
-        } else {
-          showToast(`El açıldı! (${res.toplamPuan} Puan)`);
-        }
+        showToast(res?.eldenBitmeyeGidiyor ? 'Elden açıldı! Son 1 taşını atarak bitirebilirsin!' : `El açıldı! (${res.toplamPuan} Puan)`);
       });
     };
 
@@ -3211,17 +3556,6 @@
     };
 
     document.getElementById('btn-yazboz').onclick = () => openScoreModal(false);
-    document.getElementById('top-penalty-badge').onclick = () => openScoreModal(false);
-    document.getElementById('top-katlamali-badge').onclick = () => {
-      if (!gameState) return;
-      const b = gameState.guncelAcmaBaraji || 101;
-      const c = gameState.guncelCiftBaraji || 5;
-      showToast(
-        gameState.katlamali
-          ? `📈 Katlamalı Mod Aktif — Güncel Açılış Barajı: ${b}+ puan veya ${c}+ çift`
-          : '📏 Katlamasız Mod — Açılış barajı sabit 101 puan veya 5 çift'
-      );
-    };
     document.getElementById('btn-close-modal').onclick = () => document.getElementById('score-modal').classList.remove('open');
     document.getElementById('btn-next-hand').onclick = () => socket?.emit('yeni_el_baslat');
     document.getElementById('btn-reset-scores').onclick = () => {

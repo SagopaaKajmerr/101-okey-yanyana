@@ -9,7 +9,7 @@ app.use(cors());
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/health', (_, res) => {
-  res.json({ status: 'ok', version: '4.4.0', aktifOdaSayisi: odalar.size, uptime: process.uptime() });
+  res.json({ status: 'ok', version: '4.3.0', aktifOdaSayisi: odalar.size, uptime: process.uptime() });
 });
 
 const server = http.createServer(app);
@@ -329,12 +329,10 @@ function anlikCezaUygula(oda, hedefKoltuk, puan, sebep, mesaj) {
   if (!hedef || !puan) return;
 
   hedef.toplamCeza += puan;
-  hedef.elAnlikCeza = (hedef.elAnlikCeza || 0) + puan;
   if (!Array.isArray(oda.anlikCezalar)) oda.anlikCezalar = [];
   const kayit = {
     id: `ceza_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     koltuk: hedefKoltuk,
-    takim: takimNoGetir(hedefKoltuk),
     ad: hedef.ad,
     puan,
     sebep,
@@ -367,9 +365,9 @@ function okeyCalmaCezasiKontrol(oda, calanKoltuk, hedefPer, okeySlotIdx) {
   anlikCezaUygula(
     oda,
     okeySahipKoltuk,
-    101,
+    100,
     'Okey Çalındı',
-    `⚡ ${calanAd}, ${sahipAd}'in yerdeki okeyini aldı! (${sahipAd} +101 Ceza)`
+    `⚡ ${calanAd}, ${sahipAd}'in yerdeki okeyini aldı! (${sahipAd} +100 Ceza)`
   );
 }
 
@@ -480,12 +478,7 @@ function masaDurumuYayinla(oda) {
       odaKodu: oda.odaKodu,
       durum: oda.durum,
       oyunModu: oda.oyunModu,
-      katlamali: Boolean(oda.katlamali),
       ekstraCezali: Boolean(oda.ekstraCezali),
-      guncelAcmaBaraji: oda.katlamali ? (oda.guncelAcmaBaraji || ACMA_BARAJI) : ACMA_BARAJI,
-      guncelCiftBaraji: oda.katlamali ? (oda.guncelCiftBaraji || MIN_CIFT_SAYISI) : MIN_CIFT_SAYISI,
-      sonAcanKoltuk: typeof oda.sonAcanKoltuk === 'number' ? oda.sonAcanKoltuk : null,
-      sonCiftAcanKoltuk: typeof oda.sonCiftAcanKoltuk === 'number' ? oda.sonCiftAcanKoltuk : null,
       turSuresiSn: oda.turSuresiSn,
       anlikCezalar: oda.anlikCezalar || [],
       kurucuKoltuk: oda.kurucuKoltuk,
@@ -520,7 +513,6 @@ function masaDurumuYayinla(oda) {
               tasSayisi: o.el.length,
               acmisMi: o.acmisMi,
               ciftActi: o.ciftActi,
-              elAnlikCeza: o.elAnlikCeza || 0,
               toplamCeza: o.toplamCeza,
               atilanTaslar: o.atilanTaslar
             }
@@ -565,10 +557,6 @@ function yeniElBaslat(oda) {
   oda.okey = okey;
   oda.yerdekiPerler = [];
   oda.anlikCezalar = [];
-  oda.guncelAcmaBaraji = ACMA_BARAJI;
-  oda.guncelCiftBaraji = MIN_CIFT_SAYISI;
-  oda.sonAcanKoltuk = null;
-  oda.sonCiftAcanKoltuk = null;
   oda.sonSonuc = null;
   oda.siraKoltuk = (oda.elSayisi - 1) % 4;
   oda.turAsamasi = 'atacak';
@@ -578,7 +566,6 @@ function yeniElBaslat(oda) {
     oyuncu.el = oda.deste.splice(0, tasSayisi);
     oyuncu.acmisMi = false;
     oyuncu.ciftActi = false;
-    oyuncu.elAnlikCeza = 0;
     oyuncu.eldenActiBuTur = false;
     oyuncu.buTurIslenenTasSayisi = 0;
     oyuncu.yandanAlinanTasId = null;
@@ -606,14 +593,11 @@ function eliBitir(oda, kazananKoltuk, { okeyAtti = false, ciftBitti = false, eld
       kazananKoltuk: null,
       kazananAd: 'Tüm Oyuncular Çift Açtı (El İptal / Tekrar)',
       carpan: 1,
-      anlikCezalar: [...(oda.anlikCezalar || [])],
       elDetaylari: oda.koltuklar.map((o) => ({
         koltuk: o.koltuk,
         takim: takimNoGetir(o.koltuk),
         ad: o.ad,
-        elSonuPuani: 0,
-        elAnlikCeza: o.elAnlikCeza || 0,
-        elPuani: o.elAnlikCeza || 0,
+        elPuani: 0,
         toplamCeza: o.toplamCeza,
         acmisMi: o.acmisMi,
         ciftActi: o.ciftActi
@@ -637,38 +621,35 @@ function eliBitir(oda, kazananKoltuk, { okeyAtti = false, ciftBitti = false, eld
   const elDetaylari = [];
 
   oda.koltuklar.forEach((o) => {
-    let elSonuPuani = 0;
+    let elPuani = 0;
     const oTakim = takimNoGetir(o.koltuk);
 
     if (kazananKoltuk !== null && o.koltuk === kazananKoltuk) {
-      elSonuPuani = -101 * carpan;
+      elPuani = -101 * carpan;
     } else if (oda.oyunModu === 'esli' && kazananKoltuk !== null && oTakim === kazananTakim) {
-      elSonuPuani = 0;
+      elPuani = 0;
     } else {
       const okeySayisiElde = o.el.filter((t) => gercekOkeyMi(t, oda.okey)).length;
       const okeyCezasi = okeySayisiElde * 101;
 
       if (!o.acmisMi) {
-        elSonuPuani = (202 + okeyCezasi) * carpan;
+        elPuani = (202 + okeyCezasi) * carpan;
       } else {
         const kalanNormalToplam = o.el.reduce((acc, t) => {
           if (gercekOkeyMi(t, oda.okey)) return acc;
           return acc + efektifTas(t, oda.okey).sayi;
         }, 0);
         const ciftCarpani = o.ciftActi ? 2 : 1;
-        elSonuPuani = (kalanNormalToplam * ciftCarpani + okeyCezasi) * carpan;
+        elPuani = (kalanNormalToplam * ciftCarpani + okeyCezasi) * carpan;
       }
     }
 
-    o.toplamCeza += elSonuPuani;
-    const elAnlikCeza = o.elAnlikCeza || 0;
+    o.toplamCeza += elPuani;
     elDetaylari.push({
       koltuk: o.koltuk,
       takim: oTakim,
       ad: o.ad,
-      elSonuPuani,
-      elAnlikCeza,
-      elPuani: elSonuPuani + elAnlikCeza,
+      elPuani,
       toplamCeza: o.toplamCeza,
       acmisMi: o.acmisMi,
       ciftActi: o.ciftActi
@@ -752,7 +733,7 @@ function yandanTasAl(oda, koltuk) {
   return { ok: true, alinanTas };
 }
 
-function yandanAlinaniGeriBirak(oda, koltuk, { otomatik = false } = {}) {
+function yandanAlinaniGeriBirak(oda, koltuk) {
   const oyuncu = oda.koltuklar[koltuk];
   if (!oyuncu || !oyuncu.yandanAlinanTasId || oda.siraKoltuk !== koltuk) {
     return { hata: 'Geri bırakılacak yandan alınmış taş yok.' };
@@ -769,22 +750,9 @@ function yandanAlinaniGeriBirak(oda, koltuk, { otomatik = false } = {}) {
   oyuncu.yandanAlinanKoltuk = null;
   oda.turAsamasi = 'cekecek';
 
-  // Resmi 101 Kuralı III.7 & Ekstra Cezalı Mod: Yandan taş alıp açamadan geri bırakana +101 ceza
-  if (oda.ekstraCezali) {
-    anlikCezaUygula(
-      oda,
-      koltuk,
-      101,
-      'Yandan Taş Geri Bırakıldı',
-      `⚡ ${oyuncu.ad} yandan aldığı ${tasAdiGetir(iadeTas, oda.okey)} taşını açamayıp geri bıraktı! (${oyuncu.ad} +101 Ceza)`
-    );
-  }
-
-  if (!otomatik) {
-    turSayaciniBaslat(oda);
-  }
+  turSayaciniBaslat(oda);
   masaDurumuYayinla(oda);
-  return { ok: true, cezali: Boolean(oda.ekstraCezali) };
+  return { ok: true };
 }
 
 function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
@@ -822,16 +790,6 @@ function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
 
     const sonuc = tip === 'cift' ? ciftCozumle(taslar, oda.okey) : perCozumle(taslar, oda.okey);
     if (!sonuc.gecerli) {
-      if (oda.ekstraCezali && !oyuncu.acmisMi) {
-        anlikCezaUygula(
-          oda,
-          koltuk,
-          101,
-          'Hatalı Per Açma Denemesi',
-          `⚡ ${oyuncu.ad} geçersiz per dizilimiyle el açmaya çalıştı! (${oyuncu.ad} +101 Ceza)`
-        );
-        masaDurumuYayinla(oda);
-      }
       return { hata: 'Istakadaki gruplardan biri geçersiz dizilime sahip (12-13-1 yapılamaz).' };
     }
     toplamPuan += sonuc.puan;
@@ -847,44 +805,17 @@ function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
     return { hata: 'Yandan aldığınız taşı açtığınız perlerde kullanmak zorundasınız.' };
   }
 
-  const ilkAcilisMi = !oyuncu.acmisMi;
-  const eldenBitmeyeGidiyor = ilkAcilisMi && kalanTasSayisi === 1;
+  const eldenBitmeyeGidiyor = !oyuncu.acmisMi && kalanTasSayisi === 1;
 
-  if (ilkAcilisMi) {
+  if (!oyuncu.acmisMi) {
     if (!eldenBitmeyeGidiyor) {
       if (tip === 'cift') {
-        const gerekenCift = oda.katlamali ? (oda.guncelCiftBaraji || MIN_CIFT_SAYISI) : MIN_CIFT_SAYISI;
-        if (onaylananPerler.length < gerekenCift) {
-          if (oda.ekstraCezali) {
-            anlikCezaUygula(
-              oda,
-              koltuk,
-              101,
-              'Yetersiz Çift Açma Denemesi',
-              `⚡ ${oyuncu.ad} ${gerekenCift} çift barajının altında (${onaylananPerler.length} çift) açmaya çalıştı! (${oyuncu.ad} +101 Ceza)`
-            );
-            masaDurumuYayinla(oda);
-          }
-          return {
-            hata: `Çift açmak için en az ${gerekenCift} çift gereklidir${oda.katlamali && gerekenCift > MIN_CIFT_SAYISI ? ' (Katlamalı Baraj)' : ''}.`
-          };
+        if (onaylananPerler.length < MIN_CIFT_SAYISI) {
+          return { hata: `Çift açmak için en az ${MIN_CIFT_SAYISI} çift gereklidir.` };
         }
       } else {
-        const gerekenBaraj = oda.katlamali ? (oda.guncelAcmaBaraji || ACMA_BARAJI) : ACMA_BARAJI;
-        if (toplamPuan < gerekenBaraj) {
-          if (oda.ekstraCezali) {
-            anlikCezaUygula(
-              oda,
-              koltuk,
-              101,
-              'Yetersiz Puanla El Açma Denemesi',
-              `⚡ ${oyuncu.ad} ${gerekenBaraj} barajının altında (${toplamPuan} puan) açmaya çalıştı! (${oyuncu.ad} +101 Ceza)`
-            );
-            masaDurumuYayinla(oda);
-          }
-          return {
-            hata: `Yetersiz puan: ${toplamPuan}. Açmak için en az ${gerekenBaraj} gerekir${oda.katlamali && gerekenBaraj > ACMA_BARAJI ? ' (Katlamalı Baraj)' : ''}.`
-          };
+        if (toplamPuan < ACMA_BARAJI) {
+          return { hata: `Yetersiz puan: ${toplamPuan}. Açmak için en az ${ACMA_BARAJI} gerekir.` };
         }
       }
     }
@@ -894,25 +825,6 @@ function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
     oyuncu.acmisMi = true;
     if (eldenBitmeyeGidiyor) {
       oyuncu.eldenActiBuTur = true;
-    }
-
-    // Katlamalı modda ilk açılış sonrası bir sonraki açılış barajını yükselt
-    if (oda.katlamali && !eldenBitmeyeGidiyor) {
-      if (tip === 'cift') {
-        oda.guncelCiftBaraji = onaylananPerler.length + 1;
-        oda.sonCiftAcanKoltuk = koltuk;
-        io.to(oda.odaKodu).emit('sohbet_geldi', {
-          sistem: true,
-          mesaj: `📈 Katlamalı Çift Barajı: ${oyuncu.ad} ${onaylananPerler.length} çift ile açtı → Yeni çift barajı: ${oda.guncelCiftBaraji} çift!`
-        });
-      } else {
-        oda.guncelAcmaBaraji = toplamPuan + 1;
-        oda.sonAcanKoltuk = koltuk;
-        io.to(oda.odaKodu).emit('sohbet_geldi', {
-          sistem: true,
-          mesaj: `📈 Katlamalı Baraj: ${oyuncu.ad} ${toplamPuan} puanla açtı → Yeni açılış barajı: ${oda.guncelAcmaBaraji}+`
-        });
-      }
     }
   }
 
@@ -963,13 +875,7 @@ function elAc(oda, koltuk, { tip = 'seri', perGruplari }) {
   }
 
   masaDurumuYayinla(oda);
-  return {
-    ok: true,
-    toplamPuan,
-    eldenBitmeyeGidiyor,
-    yeniBaraj: oda.katlamali ? oda.guncelAcmaBaraji : ACMA_BARAJI,
-    yeniCiftBaraji: oda.katlamali ? oda.guncelCiftBaraji : MIN_CIFT_SAYISI
-  };
+  return { ok: true, toplamPuan, eldenBitmeyeGidiyor };
 }
 
 function tasIsle(oda, koltuk, { tasId, hedefPerId, yon = 'son', ciftAlani = false }) {
@@ -1201,7 +1107,7 @@ function sureDolduOtomatikOyna(oda, koltuk) {
   const oyuncu = oda.koltuklar[koltuk];
 
   if (oyuncu.yandanAlinanTasId) {
-    yandanAlinaniGeriBirak(oda, koltuk, { otomatik: true });
+    yandanAlinaniGeriBirak(oda, koltuk);
   }
   if (oda.turAsamasi === 'cekecek') {
     if (oda.deste.length === 0) {
@@ -1233,9 +1139,8 @@ function botHamlesiYap(oda) {
   }
 
   if (!bot.acmisMi) {
-    const gerekenBaraj = oda.katlamali ? (oda.guncelAcmaBaraji || ACMA_BARAJI) : ACMA_BARAJI;
     const { secilenPerler, toplamPuan } = botEnIyiPerleriBul(bot.el, oda.okey);
-    if (toplamPuan >= gerekenBaraj && secilenPerler.length > 0) {
+    if (toplamPuan >= ACMA_BARAJI && secilenPerler.length > 0) {
       elAc(oda, bot.koltuk, {
         tip: 'seri',
         perGruplari: secilenPerler.map((p) => p.taslar.map((t) => t.id))
@@ -1263,12 +1168,11 @@ function botHamlesiYap(oda) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('oda_kur', ({ oyuncuAdi, oyunModu = 'tekli', turSuresiSn = 30, seciliKoltuk = 0, ekstraCezali = false, katlamali = false }, cb) => {
+  socket.on('oda_kur', ({ oyuncuAdi, oyunModu = 'tekli', turSuresiSn = 30, seciliKoltuk = 0, ekstraCezali = false }, cb) => {
     const odaKodu = Math.random().toString(36).substring(2, 7).toUpperCase();
     const oyuncuToken = Math.random().toString(36).substring(2, 14);
     const gecerliMod = oyunModu === 'esli' ? 'esli' : 'tekli';
     const gecerliEkstraCezali = Boolean(ekstraCezali);
-    const gecerliKatlamali = Boolean(katlamali);
     const gecerliSure = Math.min(MAX_TUR_SURESI_SN, Math.max(MIN_TUR_SURESI_SN, Number(turSuresiSn) || DEFAULT_TUR_SURESI_SN));
     const baslangicKoltuk = [0, 1, 2, 3].includes(Number(seciliKoltuk)) ? Number(seciliKoltuk) : 0;
     const temizAd = (oyuncuAdi || 'Oyuncu 1').trim().slice(0, 18);
@@ -1286,7 +1190,6 @@ io.on('connection', (socket) => {
       el: [],
       acmisMi: false,
       ciftActi: false,
-      elAnlikCeza: 0,
       eldenActiBuTur: false,
       buTurIslenenTasSayisi: 0,
       yandanAlinanTasId: null,
@@ -1300,12 +1203,7 @@ io.on('connection', (socket) => {
       kurucuKoltuk: baslangicKoltuk,
       durum: 'bekliyor',
       oyunModu: gecerliMod,
-      katlamali: gecerliKatlamali,
       ekstraCezali: gecerliEkstraCezali,
-      guncelAcmaBaraji: ACMA_BARAJI,
-      guncelCiftBaraji: MIN_CIFT_SAYISI,
-      sonAcanKoltuk: null,
-      sonCiftAcanKoltuk: null,
       turSuresiSn: gecerliSure,
       elSayisi: 0,
       koltuklar,
@@ -1313,7 +1211,6 @@ io.on('connection', (socket) => {
       gosterge: null,
       okey: null,
       yerdekiPerler: [],
-      anlikCezalar: [],
       siraKoltuk: 0,
       turAsamasi: 'atacak',
       turBitisZamani: null,
@@ -1361,7 +1258,6 @@ io.on('connection', (socket) => {
       el: [],
       acmisMi: false,
       ciftActi: false,
-      elAnlikCeza: 0,
       eldenActiBuTur: false,
       buTurIslenenTasSayisi: 0,
       yandanAlinanTasId: null,
@@ -1483,7 +1379,6 @@ io.on('connection', (socket) => {
           el: [],
           acmisMi: false,
           ciftActi: false,
-          elAnlikCeza: 0,
           eldenActiBuTur: false,
           buTurIslenenTasSayisi: 0,
           yandanAlinanTasId: null,
@@ -1564,10 +1459,7 @@ io.on('connection', (socket) => {
     oda.skorGecmisi = [];
     oda.anlikCezalar = [];
     oda.koltuklar.forEach((o) => {
-      if (o) {
-        o.toplamCeza = 0;
-        o.elAnlikCeza = 0;
-      }
+      if (o) o.toplamCeza = 0;
     });
     io.to(odaKodu).emit('sohbet_geldi', {
       sistem: true,
@@ -1639,5 +1531,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`101 OKEY YANYANA v4.4 SUNUCUSU AKTIF (Made by Semih Ipek): http://localhost:${PORT}`);
+  console.log(`101 OKEY YANYANA v4.3 SUNUCUSU AKTIF (Made by Semih Ipek): http://localhost:${PORT}`);
 });
