@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#062516" />
-  <title>101 Okey Yanyana — Made by Semih İpek</title>
+  <title>101 Okey Yanyana v4.6 — Made by Semih İpek</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
@@ -645,6 +645,14 @@
       min-height: 0;
     }
 
+    .wing-top-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      width: 100%;
+    }
+
     .discard-box {
       width: 66px;
       height: 84px;
@@ -659,6 +667,18 @@
       transition: transform 0.14s, border-color 0.2s, box-shadow 0.2s;
       flex-shrink: 0;
       touch-action: none;
+    }
+
+    .discard-box.top-corner-discard {
+      width: 58px;
+      height: 74px;
+      border-color: rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.24);
+    }
+
+    .discard-box.top-corner-discard .tile {
+      width: 38px;
+      height: 52px;
     }
 
     .discard-box.can-take {
@@ -1273,6 +1293,15 @@
       }
       .discard-box .tile { width: 38px; height: 52px; }
 
+      .discard-box.top-corner-discard {
+        width: 48px;
+        height: 62px;
+      }
+      .discard-box.top-corner-discard .tile {
+        width: 34px;
+        height: 46px;
+      }
+
       #center-felt-grid {
         grid-template-columns: 1fr 50px;
         grid-template-rows: 1fr 0.64fr;
@@ -1322,7 +1351,7 @@
         text-overflow: ellipsis;
       }
 
-      /* TEK EKRANDA %100 FIT 14x2 ISTAKA — GÖRSELDEKİ GİBİ İDEAL TAŞ EN-BOY ORANI */
+      /* TEK EKRANDA %100 FIT 14x2 ISTAKA */
       #wooden-rack {
         width: 100%;
         padding: 5px 3.5px 6px;
@@ -1364,6 +1393,8 @@
       #middle-arena { grid-template-columns: 76px 1fr 76px; gap: 4px; }
       .discard-box { width: 56px; height: 66px; }
       .discard-box .tile { width: 38px; height: 48px; }
+      .discard-box.top-corner-discard { width: 50px; height: 56px; }
+      .discard-box.top-corner-discard .tile { width: 34px; height: 42px; }
       .rack-action-strip { padding: 2px 6px; }
       .tool-btn { min-height: 26px; padding: 3px 8px; font-size: 0.7rem; }
       #wooden-rack {
@@ -1615,7 +1646,12 @@
 
     <div id="middle-arena">
       <div class="side-wing">
-        <div id="left-seat" class="player-pod"></div>
+        <div class="wing-top-group">
+          <div id="left-seat" class="player-pod"></div>
+          <div id="top-left-discard" class="discard-box top-corner-discard" title="Karşındaki oyuncunun sol tarafa attığı son taş">
+            <span class="discard-label">Karşı Atılan</span>
+          </div>
+        </div>
         <div id="left-discard" class="discard-box" title="Sol oyuncunun attığı taşı al veya ıstakana sürükle">
           <span class="discard-label">Sol Atılan</span>
         </div>
@@ -1656,7 +1692,12 @@
       </div>
 
       <div class="side-wing">
-        <div id="right-seat" class="player-pod"></div>
+        <div class="wing-top-group">
+          <div id="right-seat" class="player-pod"></div>
+          <div id="top-right-discard" class="discard-box top-corner-discard" title="Sağındaki oyuncunun yukarı attığı son taş">
+            <span class="discard-label">Sağ Atılan</span>
+          </div>
+        </div>
         <div id="right-discard" class="discard-box" title="Taş atmak için buraya sürükle veya dokun">
           <span class="discard-label">Taş At</span>
         </div>
@@ -2082,7 +2123,6 @@
         document.getElementById('conn-dot').classList.add('online');
         document.getElementById('conn-text').textContent = 'Çevrimiçi Oyun Sunucusuna Bağlı';
 
-        // Sayfa yenilendiyse aktif odaya otomatik geri bağlan
         try {
           const savedSess = JSON.parse(sessionStorage.getItem('okey101_session') || 'null');
           if (savedSess && savedSess.odaKodu && savedSess.oyuncuToken) {
@@ -2612,7 +2652,10 @@
       const deckEl = document.getElementById('center-deck');
       deckEl.classList.toggle('can-draw', isMyTurn && gameState.turAsamasi === 'cekecek');
 
+      // 4 Köşe Atılan Taş Render İşlemleri
       renderDiscardBox('left-discard', gameState.koltuklar[leftSeat].atilanTaslar, isMyTurn && gameState.turAsamasi === 'cekecek' && !me.acmisMi, false, 'Sol Atılan');
+      renderDiscardBox('top-left-discard', gameState.koltuklar[topSeat].atilanTaslar, false, false, 'Karşı Atılan');
+      renderDiscardBox('top-right-discard', gameState.koltuklar[rightSeat].atilanTaslar, false, false, 'Sağ Atılan');
 
       const canTapDiscard = isMyTurn && gameState.turAsamasi === 'atacak' && selectedTileId !== null && !gameState.yandanAlinanTasId;
       renderDiscardBox('right-discard', me.atilanTaslar, false, canTapDiscard, canTapDiscard ? 'Dokun ve At' : 'Taş At');
@@ -2672,6 +2715,7 @@
 
     function renderDiscardBox(elId, stack, canTake, canTapDiscard, emptyLabel) {
       const box = document.getElementById(elId);
+      if (!box) return;
       box.innerHTML = '';
       box.classList.toggle('can-take', canTake && stack.length > 0);
       box.classList.toggle('can-discard-tap', canTapDiscard);
@@ -2681,7 +2725,7 @@
         return;
       }
 
-      if (stack.length === 0) {
+      if (!stack || stack.length === 0) {
         box.innerHTML = `<span class="discard-label">${emptyLabel}</span>`;
       } else {
         const topTile = stack[stack.length - 1];
@@ -2865,7 +2909,6 @@
       return div;
     }
 
-    // Ortadaki Desteden ve Sol Atılan Taştan Sürükleyerek Alma (Hem Tap Hem Drag!)
     function bindSourceDragControls() {
       const centerDeckEl = document.getElementById('center-deck');
       centerDeckEl.onpointerdown = (e) => {
@@ -3104,7 +3147,6 @@
 
         if (!currentDrag.isDragging) {
           const now = Date.now();
-          // Çift dokunuş ile hızlı taş atma
           if (lastTapInfo.id === currentDrag.tas.id && now - lastTapInfo.time < 320) {
             lastTapInfo = { id: null, time: 0 };
             if (gameState && gameState.durum === 'oynuyor' && gameState.siraKoltuk === gameState.benimKoltuk && gameState.turAsamasi === 'atacak') {
