@@ -766,6 +766,18 @@
       box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
     }
 
+    .meld-group.valid-meld-target {
+      cursor: pointer;
+      border-color: #22c55e !important;
+      background: rgba(34, 197, 94, 0.22);
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.65);
+      transform: scale(1.04);
+    }
+
+    .meld-group.dimmed-meld {
+      opacity: 0.54;
+    }
+
     .meld-group.drop-hover {
       border-color: #4ade80;
       background: rgba(34, 197, 94, 0.28);
@@ -868,6 +880,60 @@
 
     .tile.newly-drawn { box-shadow: 0 0 12px #38bdf8; border-color: #38bdf8; }
     .tile.okey-glow { background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%); border-color: #f59e0b; }
+    .tile.sahte-clover-tile {
+      background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 82%, #bbf7d0 100%);
+      border-color: #16a34a;
+      border-bottom-color: #15803d;
+    }
+
+    .tile.in-valid-meld::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      left: 18%;
+      right: 18%;
+      height: 2.5px;
+      border-radius: 2px;
+      background: #22c55e;
+      pointer-events: none;
+    }
+
+    .tile.invalid-group-hint::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      left: 18%;
+      right: 18%;
+      height: 2.5px;
+      border-radius: 2px;
+      background: repeating-linear-gradient(90deg, #f97316 0 4px, transparent 4px 7px);
+      pointer-events: none;
+    }
+
+    .clover-sub-badge {
+      position: absolute;
+      top: 1.5px;
+      left: 3.5px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      line-height: 1;
+      pointer-events: none;
+    }
+    .tile.mini .clover-sub-badge {
+      top: 1px;
+      left: 2.5px;
+      font-size: 0.5rem;
+    }
+
+    .clover-center-icon {
+      font-size: 1.38rem;
+      line-height: 1;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+    }
+    .tile.mini .clover-center-icon {
+      font-size: 0.88rem;
+    }
 
     .tile-num { font-size: 1.24rem; line-height: 1; pointer-events: none; }
     .tile.mini .tile-num { font-size: 0.8rem; }
@@ -2037,12 +2103,33 @@
     }
 
     function istakaGruplariniAnalizEt() {
-      if (!gameState) return { seriGruplar: [], seriPuan: 0, ciftGruplar: [], aktifSeriIdSet: new Set(), aktifCiftIdSet: new Set() };
+      if (!gameState) {
+        return {
+          seriGruplar: [],
+          seriPuan: 0,
+          ciftGruplar: [],
+          aktifSeriIdSet: new Set(),
+          aktifCiftIdSet: new Set(),
+          gecersizBlokIdSet: new Set()
+        };
+      }
       const elMap = new Map(gameState.benimElim.map((t) => [t.id, t]));
       const satirlar = [rackSlots.slice(0, 14), rackSlots.slice(14, 28)];
       const seriGruplar = [];
       const ciftGruplar = [];
+      const gecersizBlokIdSet = new Set();
       let seriPuan = 0;
+
+      const blokIsle = (blok) => {
+        const sRes = bloktanSeriPerleriCikar(blok, gameState.okey);
+        const cRes = bloktanCiftleriCikar(blok, gameState.okey);
+        seriGruplar.push(...sRes.gruplar);
+        seriPuan += sRes.puan;
+        ciftGruplar.push(...cRes);
+        if (blok.length >= 3 && sRes.gruplar.length === 0 && cRes.length === 0) {
+          blok.forEach((t) => gecersizBlokIdSet.add(t.id));
+        }
+      };
 
       for (const satir of satirlar) {
         let blok = [];
@@ -2050,18 +2137,12 @@
           if (id && elMap.has(id)) {
             blok.push(elMap.get(id));
           } else if (blok.length > 0) {
-            const sRes = bloktanSeriPerleriCikar(blok, gameState.okey);
-            seriGruplar.push(...sRes.gruplar);
-            seriPuan += sRes.puan;
-            ciftGruplar.push(...bloktanCiftleriCikar(blok, gameState.okey));
+            blokIsle(blok);
             blok = [];
           }
         }
         if (blok.length > 0) {
-          const sRes = bloktanSeriPerleriCikar(blok, gameState.okey);
-          seriGruplar.push(...sRes.gruplar);
-          seriPuan += sRes.puan;
-          ciftGruplar.push(...bloktanCiftleriCikar(blok, gameState.okey));
+          blokIsle(blok);
         }
       }
 
@@ -2070,7 +2151,8 @@
         seriPuan,
         ciftGruplar,
         aktifSeriIdSet: new Set(seriGruplar.flat()),
-        aktifCiftIdSet: new Set(ciftGruplar.flat())
+        aktifCiftIdSet: new Set(ciftGruplar.flat()),
+        gecersizBlokIdSet
       };
     }
 
@@ -2281,22 +2363,31 @@
     // =========================================================================
     // EKRAN ÇİZİMİ
     // =========================================================================
-    function createTileElement(tas, { mini = false, okeyMi = false, temsilSayi = null, temsilRenk = null, inValidMeld = false } = {}) {
+    function createTileElement(tas, { mini = false, okeyMi = false, temsilSayi = null, temsilRenk = null, inValidMeld = false, inInvalidGroup = false } = {}) {
       const div = document.createElement('div');
       const okey = gameState ? gameState.okey : null;
       const isActualOkey = okeyMi || gercekOkeyMi(tas, okey);
-      const displayRenk = temsilRenk || tas.renk;
+      const subRenk = okey ? okey.renk : 'sahte';
+      const displayRenk = temsilRenk || (tas.sahteOkey ? subRenk : tas.renk);
       const displaySayi = tas.sahteOkey ? (okey ? okey.sayi : 'S') : (temsilSayi || tas.sayi);
 
-      div.className = `tile ${mini ? 'mini' : ''} renk-${displayRenk} ${isActualOkey ? 'okey-glow' : ''} ${inValidMeld && !mini ? 'in-valid-meld' : ''}`;
+      div.className = `tile ${mini ? 'mini' : ''} renk-${displayRenk} ${isActualOkey ? 'okey-glow' : ''} ${tas.sahteOkey ? 'sahte-clover-tile' : ''} ${inValidMeld && !mini ? 'in-valid-meld' : ''} ${inInvalidGroup && !mini && !inValidMeld ? 'invalid-group-hint' : ''}`;
       if (tas.id === selectedTileId && !mini) div.classList.add('selected');
       if (tas.id === newlyDrawnId && !mini) div.classList.add('newly-drawn');
 
-      div.innerHTML = `
-        ${isActualOkey ? '<span class="okey-badge">★</span>' : ''}
-        <span class="tile-num">${displaySayi}</span>
-        <span class="tile-dot"></span>
-      `;
+      if (tas.sahteOkey && !temsilSayi) {
+        div.innerHTML = `
+          <span class="clover-sub-badge renk-${subRenk}">${displaySayi}</span>
+          <span class="clover-center-icon">🍀</span>
+        `;
+      } else {
+        div.innerHTML = `
+          ${isActualOkey ? '<span class="okey-badge">★</span>' : ''}
+          ${tas.sahteOkey ? '<span class="okey-badge" style="color:#16a34a;">🍀</span>' : ''}
+          <span class="tile-num">${displaySayi}</span>
+          <span class="tile-dot"></span>
+        `;
+      }
       return div;
     }
 
@@ -2470,6 +2561,31 @@
         gameState.siraKoltuk === gameState.benimKoltuk &&
         gameState.turAsamasi === 'atacak' &&
         me.acmisMi;
+      const selectedTasObj = canMeld && selectedTileId
+        ? gameState.benimElim.find((t) => t.id === selectedTileId)
+        : null;
+
+      function perTasKabulEderMi(per, tas) {
+        if (!per || !tas || !gameState.okey) return false;
+        const okey = gameState.okey;
+        const ef = efektifTas(tas, okey);
+        if (!gercekOkeyMi(tas, okey)) {
+          const okeyCalinabilir = per.cozulmusTaslar.some(
+            (slot) => slot.okeyMi && slot.temsilRenk === ef.renk && slot.temsilSayi === ef.sayi
+          );
+          if (okeyCalinabilir) return true;
+        }
+        if (per.tip === 'seri') {
+          return Boolean(perPuanHesapla([tas, ...per.taslar], okey) || perPuanHesapla([...per.taslar, tas], okey));
+        }
+        if (per.tip === 'grup') {
+          return Boolean(perPuanHesapla([...per.taslar, tas], okey));
+        }
+        if (per.tip === 'cift') {
+          return gameState.benimElim.some((other) => other.id !== tas.id && ciftKontrol([tas, other], okey));
+        }
+        return false;
+      }
 
       if (seriPerler.length === 0) {
         seriContainer.innerHTML = `<div style="width: 100%; text-align: center; color: rgba(255,255,255,0.42); font-size: 0.7rem; margin-top: 8px;">
@@ -2485,7 +2601,12 @@
 
       function buildMeldCard(per, targetContainer) {
         const groupDiv = document.createElement('div');
-        groupDiv.className = 'meld-group' + (canMeld && selectedTileId ? ' clickable-meld' : '');
+        const uygunHedef = selectedTasObj ? perTasKabulEderMi(per, selectedTasObj) : false;
+        let meldClasses = 'meld-group';
+        if (canMeld && selectedTasObj) {
+          meldClasses += uygunHedef ? ' clickable-meld valid-meld-target' : ' clickable-meld dimmed-meld';
+        }
+        groupDiv.className = meldClasses;
         groupDiv.dataset.perId = per.id;
         groupDiv.dataset.perTip = per.tip;
 
@@ -2848,6 +2969,9 @@
           if (selectedTileId === null) {
             selectedTileId = currentDrag.tas.id;
             playTileSound('pick');
+            if (currentDrag.tas.sahteOkey && gameState?.okey) {
+              showToast(`🍀 Sahte Okey: Yalnızca ${RENK_ADLARI[gameState.okey.renk]} ${gameState.okey.sayi} yerine geçer.`);
+            }
             renderAll();
           } else if (selectedTileId === currentDrag.tas.id) {
             selectedTileId = null;
@@ -2917,7 +3041,7 @@
       rackEl.innerHTML = '';
       if (!gameState) return;
 
-      const { seriPuan, aktifSeriIdSet, aktifCiftIdSet } = istakaGruplariniAnalizEt();
+      const { seriPuan, aktifSeriIdSet, aktifCiftIdSet, gecersizBlokIdSet } = istakaGruplariniAnalizEt();
       const highlightSet = seriPuan >= 50 || aktifSeriIdSet.size >= 3 ? aktifSeriIdSet : aktifCiftIdSet;
 
       const elMap = new Map(gameState.benimElim.map((t) => [t.id, t]));
@@ -2941,7 +3065,10 @@
         const tileId = rackSlots[idx];
         if (tileId && elMap.has(tileId)) {
           const tas = elMap.get(tileId);
-          const tileEl = createTileElement(tas, { inValidMeld: highlightSet.has(tas.id) });
+          const tileEl = createTileElement(tas, {
+            inValidMeld: highlightSet.has(tas.id),
+            inInvalidGroup: gecersizBlokIdSet.has(tas.id)
+          });
           setupPointerDragForTile(tileEl, tas, idx);
           slotDiv.appendChild(tileEl);
         }
